@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module'
 import { UsersModule } from './users/users.module'
 import { BillsModule } from './bills/bills.module'
 import { BillItemsModule } from './bill-items/bill-items.module'
+import { FinanceModule } from './finance/finance.module'
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { BillItemsModule } from './bill-items/bill-items.module'
     UsersModule,
     BillsModule,
     BillItemsModule,
+    FinanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
