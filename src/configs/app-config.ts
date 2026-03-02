@@ -26,7 +26,8 @@ export const appConfig = {
   BULL_BOARD_USER: process.env.BULL_BOARD_USER,
   BULL_BOARD_PASSWORD: process.env.BULL_BOARD_PASSWORD,
 
-  JWT_SECRET: process.env.JWT_SECRET,
+  JWT_SECRET: process.env.JWT_SECRET ?? 'jwt-secret',
+  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET ?? 'jwt-refresh-secret',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN as ms.StringValue,
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN as ms.StringValue,
   JWT_RENEW_REFRESH_TOKEN: process.env.JWT_RENEW_REFRESH_TOKEN === 'yes',
@@ -51,6 +52,7 @@ const JoiObject: IJoiObject = {
   DB_SCHEMA: Joi.string().required(),
 
   JWT_SECRET: Joi.string().required(),
+  JWT_REFRESH_SECRET: Joi.string().required(),
   JWT_EXPIRES_IN: Joi.string().required(),
   JWT_REFRESH_EXPIRES_IN: Joi.string().required(),
   JWT_RENEW_REFRESH_TOKEN: Joi.valid('yes', 'no').required(),

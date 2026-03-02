@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { PassportStrategy } from '@nestjs/passport'
-import { ExtractJwt, Strategy } from 'passport-jwt'
 import { Request } from 'express'
+import { ExtractJwt, Strategy } from 'passport-jwt'
+import { appConfig } from 'src/configs/app-config'
 import { PrismaService } from '../../prisma/prisma.service'
 import { JwtPayload } from './jwt.strategy'
 
@@ -15,7 +16,7 @@ export class JwtRefreshStrategy extends PassportStrategy(
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: Request) => req?.cookies?.refresh_token as string | null,
       ]),
-      secretOrKey: process.env.JWT_REFRESH_SECRET ?? 'refresh-secret',
+      secretOrKey: appConfig.JWT_REFRESH_SECRET,
       passReqToCallback: true,
     })
   }
@@ -29,7 +30,11 @@ export class JwtRefreshStrategy extends PassportStrategy(
       include: { user: true },
     })
 
-    if (!stored || stored.userId !== payload.sub || stored.expiresAt < new Date()) {
+    if (
+      !stored ||
+      stored.userId !== payload.sub ||
+      stored.expiresAt < new Date()
+    ) {
       throw new UnauthorizedException()
     }
 

@@ -395,20 +395,44 @@ VITE_API_URL=https://api.billbuddy.yourdomain.com
 
 ### API (`.env`)
 ```
-DATABASE_URL=postgresql://user:password@localhost:5432/billbuddy
-JWT_SECRET=your-jwt-secret
-JWT_REFRESH_SECRET=your-refresh-secret
-LINE_CHANNEL_ACCESS_TOKEN=xxxx
-ACCESS_TOKEN_EXPIRES=15m
-REFRESH_TOKEN_EXPIRES=30d
+NODE_ENV=development
 PORT=3000
+JOB_ENABLED=yes
+
+DB_HOST=localhost
+DB_READ_HOST=localhost
+DB_PORT=5432
+DB_NAME=billbuddy
+DB_USERNAME=user
+DB_PASSWORD=password
+DB_SSL=no
+DB_SCHEMA=public
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PREFIX=billbuddy
+
+BULL_BOARD_USER=admin
+BULL_BOARD_PASSWORD=secret
+
+JWT_SECRET=your-jwt-secret
+JWT_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=30d
+JWT_RENEW_REFRESH_TOKEN=no
+
+COOKIE_HTTP_ONLY=yes
+COOKIE_SECURE=yes
+COOKIE_SAME_SITE=lax
 ```
+
+> **Note**: Access env vars via `appConfig` from `src/configs/app-config.ts` — never use `process.env` directly.
 
 ---
 
 ## Code Style & Conventions
 
 - TypeScript strict mode ทุก project
+- **Config**: ใช้ `appConfig` จาก `src/configs/app-config.ts` เสมอ — ห้ามใช้ `process.env` โดยตรง
 - API response format: `{ data, message, statusCode }`
 - Error handling ผ่าน NestJS `GlobalExceptionFilter`
 - ทุก endpoint ต้องผ่าน `JwtAuthGuard` ยกเว้น `/auth/*`

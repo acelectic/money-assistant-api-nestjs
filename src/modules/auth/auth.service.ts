@@ -1,10 +1,10 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import { PrismaService } from '../prisma/prisma.service'
 import { User } from '@prisma/client'
 import axios from 'axios'
-import type { StringValue } from 'ms'
+import { appConfig } from 'src/configs/app-config'
 import { addDays } from '../common/utils/date.util'
+import { PrismaService } from '../prisma/prisma.service'
 
 interface LineProfile {
   userId: string
@@ -24,7 +24,10 @@ export class AuthService {
 
     const user = await this.prisma.user.upsert({
       where: { lineUserId: profile.userId },
-      update: { displayName: profile.displayName, pictureUrl: profile.pictureUrl },
+      update: {
+        displayName: profile.displayName,
+        pictureUrl: profile.pictureUrl,
+      },
       create: {
         lineUserId: profile.userId,
         displayName: profile.displayName,
@@ -49,13 +52,13 @@ export class AuthService {
     const payload = { sub: user.id }
 
     const accessToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_SECRET,
-      expiresIn: (process.env.ACCESS_TOKEN_EXPIRES ?? '15m') as StringValue,
+      secret: appConfig.JWT_SECRET,
+      expiresIn: appConfig.JWT_EXPIRES_IN,
     })
 
     const refreshToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_REFRESH_SECRET,
-      expiresIn: (process.env.REFRESH_TOKEN_EXPIRES ?? '30d') as StringValue,
+      secret: appConfig.JWT_REFRESH_SECRET,
+      expiresIn: appConfig.JWT_REFRESH_EXPIRES_IN,
     })
 
     await this.prisma.refreshToken.create({
