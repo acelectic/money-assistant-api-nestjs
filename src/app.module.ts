@@ -10,6 +10,7 @@ import { BillItemsModule } from './bill-items/bill-items.module'
 import { FinanceModule } from './finance/finance.module'
 import { SavingModule } from './saving/saving.module'
 import { ForecastModule } from './forecast/forecast.module'
+import { ReportModule } from './report/report.module'
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ForecastModule } from './forecast/forecast.module'
     FinanceModule,
     SavingModule,
     ForecastModule,
+    ReportModule,
   ],
   controllers: [AppController],
   providers: [AppService],
