@@ -2,19 +2,20 @@ import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { AppController } from './app.controller'
 import { AppService } from './app.service'
-import { PrismaModule } from './prisma/prisma.module'
-import { AuthModule } from './auth/auth.module'
-import { UsersModule } from './users/users.module'
-import { BillsModule } from './bills/bills.module'
-import { BillItemsModule } from './bill-items/bill-items.module'
-import { FinanceModule } from './finance/finance.module'
-import { SavingModule } from './saving/saving.module'
-import { ForecastModule } from './forecast/forecast.module'
-import { ReportModule } from './report/report.module'
+import { validationSchema } from './configs/app-config'
+import { AuthModule } from './modules/auth/auth.module'
+import { BillItemsModule } from './modules/bill-items/bill-items.module'
+import { BillsModule } from './modules/bills/bills.module'
+import { FinanceModule } from './modules/finance/finance.module'
+import { ForecastModule } from './modules/forecast/forecast.module'
+import { PrismaModule } from './modules/prisma/prisma.module'
+import { ReportModule } from './modules/report/report.module'
+import { SavingModule } from './modules/saving/saving.module'
+import { UsersModule } from './modules/users/users.module'
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validationSchema }),
     PrismaModule,
     AuthModule,
     UsersModule,

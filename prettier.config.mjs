@@ -2,7 +2,7 @@
 const prettierConfig = {
   trailingComma: 'all',
   tabWidth: 2,
-  semi: true,
+  semi: false,
   singleQuote: true,
   // plugins
   plugins: ['prettier-plugin-embed', 'prettier-plugin-sql'],
