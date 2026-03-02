@@ -6,6 +6,7 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 เปิดใช้งานใน LINE Browser เท่านั้น — ไม่มีหน้า Login เพราะใช้ LIFF auto-auth
 
 ### Repositories
+
 - **API**: https://github.com/acelectic/money-assistant-api-nestjs
 - **Web**: https://github.com/acelectic/money-assistant-fe-web-react
 
@@ -14,16 +15,19 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 ## Tech Stack
 
 ### Frontend (`money-assistant-fe-web-react`)
+
 - **Runtime**: Bun
 - **Build Tool**: Vite
 - **Framework**: React + TypeScript
 - **Styling**: TailwindCSS + shadcn/ui
 - **State**: Zustand
-- **Data Fetching**: TanStack Query
+- **Routing**: TanStack Router v1 (file-based)
+- **Data Fetching**: TanStack Query v5
 - **LIFF**: @line/liff SDK v2
 - **Validation**: Zod
 
 ### Backend (`money-assistant-api-nestjs`)
+
 - **Runtime**: Node.js
 - **Package Manager**: pnpm
 - **Framework**: NestJS + TypeScript
@@ -34,9 +38,11 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 - **Testing**: Vitest
 
 ### Database
+
 - **DB**: PostgreSQL
 
 ### Infrastructure
+
 - **Deploy**: Contabo + k3s (cluster มีอยู่แล้ว)
 - **Ingress**: Traefik (HTTPS required สำหรับ LIFF)
 - **Container**: Docker
@@ -46,6 +52,7 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 ## Repository Structure
 
 ### API (`money-assistant-api-nestjs`)
+
 ```
 ├── src/
 │   ├── auth/                     # JWT + LINE token verify
@@ -81,6 +88,7 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 ```
 
 ### Web (`money-assistant-fe-web-react`)
+
 ```
 ├── src/
 │   ├── components/
@@ -89,22 +97,28 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 │   │   ├── finance/
 │   │   ├── forecast/
 │   │   └── saving/
-│   ├── pages/
-│   │   ├── Dashboard.tsx
-│   │   ├── Bills.tsx
-│   │   ├── BillDetail.tsx
-│   │   ├── Finance.tsx
-│   │   ├── Forecast.tsx
-│   │   ├── Saving.tsx
-│   │   └── Report.tsx
+│   ├── routes/                   # TanStack Router file-based routes
+│   │   ├── __root.tsx            # root layout (QueryClientProvider, etc.)
+│   │   ├── index.tsx             # / → Dashboard
+│   │   ├── bills/
+│   │   │   ├── index.tsx         # /bills
+│   │   │   └── $billId.tsx       # /bills/:billId
+│   │   ├── finance.tsx           # /finance
+│   │   ├── forecast.tsx          # /forecast
+│   │   ├── saving.tsx            # /saving
+│   │   └── report.tsx            # /report
+│   ├── routeTree.gen.ts          # auto-generated — ห้ามแก้มือ
+│   ├── client/                   # auto-generated โดย openapi-ts — ห้ามแก้มือ
 │   ├── stores/                   # Zustand stores
-│   ├── hooks/                    # Custom hooks + TanStack Query
+│   ├── hooks/                    # Custom hooks
 │   ├── lib/
 │   │   ├── liff.ts               # LIFF init & helpers
-│   │   ├── api.ts                # Axios instance + interceptors
+│   │   ├── api.ts                # Axios client setup + interceptors
 │   │   └── utils.ts
 │   ├── types/
-│   └── main.tsx                  # liff.init() เรียกที่นี่
+│   └── main.tsx                  # liff.init() + router + QueryClient bootstrap
+├── openapi-ts.config.ts
+├── vite.config.ts
 ├── bunfig.toml
 └── package.json
 ```
@@ -302,6 +316,7 @@ GET    /report/compare
 ## Features
 
 ### 1. Bill Splitting
+
 - สร้างบิล ตั้งชื่อได้ เพิ่มสมาชิกในบิล
 - แต่ละรายการระบุผู้จ่าย 1 คน + ผู้หารอย่างน้อย 1 คน
 - `shareAmount = amount / จำนวนผู้หาร`
@@ -309,15 +324,18 @@ GET    /report/compare
 - เมื่อมี BillItem assign มาหา user → auto-create Transaction (EXPENSE)
 
 ### 2. มีกินต้องมีเก็บ
+
 - ตั้ง `savingPercent` ต่อ user (default 20%)
 - `savingAmount = myAmount × savingPercent / 100`
 - แสดง list รายการ + ยอดรวมที่ควรเก็บแต่ละเดือน
 
 ### 3. รายรับรายจ่าย
+
 - บันทึก INCOME / EXPENSE ด้วยมือ หรือดึงจากบิลอัตโนมัติ
 - Category: อาหาร, เดินทาง, บันเทิง, ที่พัก, สุขภาพ, อื่นๆ
 
 ### 4. Financial Forecast (12 เดือน)
+
 - บันทึก ForecastItem รายจ่ายประจำที่รู้ล่วงหน้า (ค่าเช่า, ผ่อน, subscription)
 - `GET /forecast/projection` คำนวณยอดคงเหลือรายเดือน 12 เดือนข้างหน้า
   - avg รายจ่าย 3 เดือนย้อนหลัง + ForecastItems − รายรับที่รู้แน่นอน
@@ -325,6 +343,7 @@ GET    /report/compare
 - เตือนเดือนที่คาดว่าเงินจะติดลบ
 
 ### 5. Report & Analytics
+
 - ยอดรวมรายรับ/รายจ่ายแต่ละเดือน
 - แยกตาม Category + % สัดส่วน
 - เปรียบเทียบกับเดือนก่อน
@@ -388,12 +407,14 @@ export default defineConfig({
 ## Environment Variables
 
 ### Web (`.env`)
+
 ```
 VITE_LIFF_ID=xxxx-xxxxxxx
 VITE_API_URL=https://api.billbuddy.yourdomain.com
 ```
 
 ### API (`.env`)
+
 ```
 NODE_ENV=development
 PORT=3000
@@ -441,6 +462,7 @@ COOKIE_SAME_SITE=lax
 - Commit: conventional commits (`feat:`, `fix:`, `chore:`)
 
 ### DTO Pattern
+
 - **ทุก DTO ต้องเป็น class** และวางใน `src/<module>/dto/<name>.dto.ts`
 - ใช้ `class-validator` decorators เสมอ (ไม่ใช้ plain interface สำหรับ request body)
 - ใช้ `class-transformer` (`@Type()`) เมื่อมี nested object หรือ number จาก query string
@@ -449,13 +471,222 @@ COOKIE_SAME_SITE=lax
 - Setup Swagger ใน `main.ts` และ expose ที่ `/api/docs`
 
 ### Swagger / OpenAPI
+
 - Frontend ใช้ React Query + openapi-ts เพื่อ generate typed client จาก OpenAPI spec
 - Swagger spec export ที่ `/api/docs-json`
 - ทุก controller ต้องมี `@ApiTags('module-name')`
 - ทุก endpoint ที่ต้องการ auth ต้องมี `@ApiBearerAuth()`
 - Response ใช้ `@ApiResponse()` หรือ `@ApiOkResponse()` เพื่อ document return type
 
+---
+
+## Routing (TanStack Router v1)
+
+### Packages
+
+```bash
+bun add @tanstack/react-router
+bun add -d @tanstack/router-plugin
+```
+
+### Vite Config (`vite.config.ts`)
+
+```ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
+
+export default defineConfig({
+  plugins: [
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }), // must be before react()
+    react(),
+  ],
+})
+```
+
+### File Naming Conventions (`src/routes/`)
+
+| File                | URL                            |
+| ------------------- | ------------------------------ |
+| `__root.tsx`        | Root layout (always rendered)  |
+| `index.tsx`         | `/`                            |
+| `bills.tsx`         | `/bills` (layout)              |
+| `bills/index.tsx`   | `/bills`                       |
+| `bills/$billId.tsx` | `/bills/:billId`               |
+| `finance.tsx`       | `/finance`                     |
+| `-components/`      | Prefix `-` = ignored by router |
+
+### Bootstrap (`main.tsx`)
+
+```tsx
+import { createRouter, RouterProvider } from '@tanstack/react-router'
+import { routeTree } from './routeTree.gen' // auto-generated
+
+const router = createRouter({ routeTree })
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router
+  }
+}
+
+// after liff.init() and setupApiClient()
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={queryClient}>
+    <RouterProvider router={router} />
+  </QueryClientProvider>,
+)
+```
+
+### Root Layout (`src/routes/__root.tsx`)
+
+```tsx
+import { createRootRoute, Outlet } from '@tanstack/react-router'
+
+export const Route = createRootRoute({
+  component: () => <Outlet />,
+})
+```
+
+### Route File Pattern
+
+```tsx
+// src/routes/bills/$billId.tsx
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/bills/$billId')({
+  component: BillDetailPage,
+})
+
+function BillDetailPage() {
+  const { billId } = Route.useParams()
+  // ...
+}
+```
+
+### Rules
+
+- `src/routeTree.gen.ts` ถูก generate อัตโนมัติ — **ห้ามแก้มือ**
+- เพิ่ม prefix `-` ที่ชื่อไฟล์/โฟลเดอร์ที่ไม่ใช่ route (เช่น `-components/`, `-hooks/`)
+- ใช้ `Route.useParams()`, `Route.useSearch()` แทน `useParams()` จาก react-router
+
+---
+
+## API Client Generation (`@hey-api/openapi-ts`)
+
+### Packages
+
+```bash
+bun add -d @hey-api/openapi-ts
+bun add @hey-api/client-axios axios @tanstack/react-query
+```
+
+### Config (`openapi-ts.config.ts` — รากโปรเจกต์)
+
+```ts
+import { defineConfig } from '@hey-api/openapi-ts'
+
+export default defineConfig({
+  input: 'http://localhost:3000/api/docs-json', // หรือ path ไฟล์ .json
+  output: {
+    path: 'src/client',
+    format: 'prettier',
+  },
+  plugins: [
+    '@hey-api/client-axios',
+    {
+      name: '@tanstack/react-query',
+      // queryOptions: true,  // เปลี่ยน naming pattern ถ้าต้องการ
+    },
+  ],
+})
+```
+
+### Script (`package.json`)
+
+```json
+{
+  "scripts": {
+    "generate-client": "openapi-ts"
+  }
+}
+```
+
+รัน: `bun run generate-client` → สร้างไฟล์ใน `src/client/`
+
+### Output Structure
+
+```
+src/client/
+  index.ts          # re-exports ทั้งหมด
+  types.gen.ts      # TypeScript types จาก schema
+  services.gen.ts   # SDK functions (getBills, createBill, …)
+  @tanstack/
+    react-query.gen.ts  # Query/Mutation options hooks
+```
+
+### Client Setup (`src/lib/api.ts`)
+
+```ts
+import { client } from '@hey-api/client-axios'
+import { useAuthStore } from '@/stores/authStore'
+
+export function setupApiClient() {
+  client.setConfig({
+    baseURL: import.meta.env.VITE_API_URL,
+  })
+
+  // inject JWT access token
+  client.instance.interceptors.request.use((config) => {
+    const token = useAuthStore.getState().accessToken
+    if (token) config.headers.Authorization = `Bearer ${token}`
+    return config
+  })
+
+  // silent refresh เมื่อได้รับ 401
+  client.instance.interceptors.response.use(
+    (res) => res,
+    async (error) => {
+      const original = error.config
+      if (error.response?.status === 401 && !original._retry) {
+        original._retry = true
+        await refreshAccessToken() // POST /auth/refresh
+        return client.instance(original)
+      }
+      return Promise.reject(error)
+    },
+  )
+}
+```
+
+เรียก `setupApiClient()` ใน `main.tsx` ก่อน `liff.init()`
+
+### Usage (React Query hooks)
+
+```ts
+import { useSuspenseQuery, useMutation } from '@tanstack/react-query'
+import {
+  getBillsOptions,
+  createBillMutation,
+} from '@/client/@tanstack/react-query.gen'
+
+// Query
+const { data } = useSuspenseQuery(getBillsOptions())
+
+// Mutation
+const { mutate } = useMutation(createBillMutation())
+mutate({ body: { name: 'ข้าวเที่ยง' } })
+```
+
+### Rules
+
+- **ห้ามแก้ไขไฟล์ใน `src/client/` โดยตรง** — ไฟล์เหล่านี้ถูก generate ทั้งหมด
+- เพิ่ม `src/client/` ใน `.gitignore` (optional) หรือ commit ไว้เพื่อ CI
+- Regenerate ทุกครั้งที่ backend Swagger เปลี่ยน: `bun run generate-client`
+- Auth config ทำผ่าน `client.instance.interceptors` เท่านั้น — ไม่ผ่าน `setConfig({ auth })`
+
 ### DTO โครงสร้าง
+
 ```
 src/
   auth/dto/          login.dto.ts
