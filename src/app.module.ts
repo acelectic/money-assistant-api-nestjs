@@ -8,6 +8,8 @@ import { UsersModule } from './users/users.module'
 import { BillsModule } from './bills/bills.module'
 import { BillItemsModule } from './bill-items/bill-items.module'
 import { FinanceModule } from './finance/finance.module'
+import { SavingModule } from './saving/saving.module'
+import { ForecastModule } from './forecast/forecast.module'
 
 @Module({
   imports: [
@@ -18,6 +20,8 @@ import { FinanceModule } from './finance/finance.module'
     BillsModule,
     BillItemsModule,
     FinanceModule,
+    SavingModule,
+    ForecastModule,
   ],
   controllers: [AppController],
   providers: [AppService],
