@@ -24,7 +24,8 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 - **Validation**: Zod
 
 ### Backend (`money-assistant-api-nestjs`)
-- **Runtime**: Bun
+- **Runtime**: Node.js
+- **Package Manager**: pnpm
 - **Framework**: NestJS + TypeScript
 - **ORM**: Prisma
 - **Auth**: JWT (Access Token 15m + Refresh Token 30d via httpOnly cookie)
@@ -336,20 +337,20 @@ GET    /report/compare
 # ── API ──────────────────────────────────────
 cd money-assistant-api-nestjs
 
-bun install
-bun run dev
+pnpm install
+pnpm run dev
 
 # Prisma
-bunx prisma migrate dev
-bunx prisma generate
-bunx prisma studio
+pnpm prisma migrate dev
+pnpm prisma generate
+pnpm prisma studio
 
 # Test
-bun run test                  # run all (vitest)
-bun run test:watch
-bun run test:coverage
+pnpm run test                 # run all (vitest)
+pnpm run test:watch
+pnpm run test:coverage
 
-bun run build
+pnpm run build
 
 # ── Web ──────────────────────────────────────
 cd money-assistant-fe-web-react
