@@ -1,0 +1,425 @@
+# BillBuddy — CLAUDE.md
+
+## Project Overview
+
+BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับหารบิล วางแผนการเงิน และติดตามรายรับรายจ่าย
+เปิดใช้งานใน LINE Browser เท่านั้น — ไม่มีหน้า Login เพราะใช้ LIFF auto-auth
+
+### Repositories
+- **API**: https://github.com/acelectic/money-assistant-api-nestjs
+- **Web**: https://github.com/acelectic/money-assistant-fe-web-react
+
+---
+
+## Tech Stack
+
+### Frontend (`money-assistant-fe-web-react`)
+- **Runtime**: Bun
+- **Build Tool**: Vite
+- **Framework**: React + TypeScript
+- **Styling**: TailwindCSS + shadcn/ui
+- **State**: Zustand
+- **Data Fetching**: TanStack Query
+- **LIFF**: @line/liff SDK v2
+- **Validation**: Zod
+
+### Backend (`money-assistant-api-nestjs`)
+- **Runtime**: Bun
+- **Framework**: NestJS + TypeScript
+- **ORM**: Prisma
+- **Auth**: JWT (Access Token 15m + Refresh Token 30d via httpOnly cookie)
+- **Validation**: Zod + class-validator
+- **Testing**: Vitest
+
+### Database
+- **DB**: PostgreSQL
+
+### Infrastructure
+- **Deploy**: Contabo + k3s (cluster มีอยู่แล้ว)
+- **Ingress**: Traefik (HTTPS required สำหรับ LIFF)
+- **Container**: Docker
+
+---
+
+## Repository Structure
+
+### API (`money-assistant-api-nestjs`)
+```
+├── src/
+│   ├── auth/                     # JWT + LINE token verify
+│   │   ├── auth.module.ts
+│   │   ├── auth.controller.ts
+│   │   ├── auth.service.ts
+│   │   └── strategies/
+│   │       ├── jwt.strategy.ts
+│   │       └── jwt-refresh.strategy.ts
+│   ├── users/
+│   ├── bills/
+│   ├── bill-items/
+│   ├── finance/                  # รายรับรายจ่าย
+│   ├── forecast/                 # Financial forecast 12 เดือน
+│   ├── saving/                   # มีกินมีเก็บ
+│   ├── report/                   # Analytics & charts
+│   ├── common/
+│   │   ├── guards/               # JwtAuthGuard
+│   │   ├── decorators/           # @CurrentUser()
+│   │   ├── filters/              # GlobalExceptionFilter
+│   │   └── pipes/                # ZodValidationPipe
+│   ├── prisma/                   # PrismaService + PrismaModule
+│   └── main.ts
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+├── test/
+│   ├── unit/
+│   └── integration/
+├── vitest.config.ts
+├── bunfig.toml
+└── package.json
+```
+
+### Web (`money-assistant-fe-web-react`)
+```
+├── src/
+│   ├── components/
+│   │   ├── ui/                   # shadcn/ui base components
+│   │   ├── bill/
+│   │   ├── finance/
+│   │   ├── forecast/
+│   │   └── saving/
+│   ├── pages/
+│   │   ├── Dashboard.tsx
+│   │   ├── Bills.tsx
+│   │   ├── BillDetail.tsx
+│   │   ├── Finance.tsx
+│   │   ├── Forecast.tsx
+│   │   ├── Saving.tsx
+│   │   └── Report.tsx
+│   ├── stores/                   # Zustand stores
+│   ├── hooks/                    # Custom hooks + TanStack Query
+│   ├── lib/
+│   │   ├── liff.ts               # LIFF init & helpers
+│   │   ├── api.ts                # Axios instance + interceptors
+│   │   └── utils.ts
+│   ├── types/
+│   └── main.tsx                  # liff.init() เรียกที่นี่
+├── bunfig.toml
+└── package.json
+```
+
+---
+
+## Data Models (Prisma Schema)
+
+```prisma
+model User {
+  id            String   @id @default(uuid())
+  lineUserId    String   @unique
+  displayName   String
+  pictureUrl    String?
+  savingPercent Float    @default(20)
+  createdAt     DateTime @default(now())
+
+  bills         BillMember[]
+  createdBills  Bill[]
+  paidItems     BillItem[]         @relation("Payer")
+  splitItems    BillItemSplitter[]
+  transactions  Transaction[]
+  savingRecords SavingRecord[]
+  forecasts     ForecastItem[]
+  refreshTokens RefreshToken[]
+}
+
+model Bill {
+  id        String     @id @default(uuid())
+  name      String
+  status    BillStatus @default(OPEN)
+  createdBy String
+  createdAt DateTime   @default(now())
+
+  creator   User         @relation(fields: [createdBy], references: [id])
+  members   BillMember[]
+  items     BillItem[]
+}
+
+model BillMember {
+  billId String
+  userId String
+  bill   Bill   @relation(fields: [billId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  @@id([billId, userId])
+}
+
+model BillItem {
+  id        String   @id @default(uuid())
+  billId    String
+  name      String
+  amount    Decimal
+  payerId   String
+  createdAt DateTime @default(now())
+
+  bill      Bill               @relation(fields: [billId], references: [id])
+  payer     User               @relation("Payer", fields: [payerId], references: [id])
+  splitters BillItemSplitter[]
+}
+
+model BillItemSplitter {
+  billItemId  String
+  userId      String
+  shareAmount Decimal
+
+  billItem    BillItem @relation(fields: [billItemId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+  @@id([billItemId, userId])
+}
+
+model Transaction {
+  id         String          @id @default(uuid())
+  userId     String
+  type       TransactionType
+  amount     Decimal
+  category   String
+  note       String?
+  date       DateTime
+  billItemId String?         // null = manual entry
+  createdAt  DateTime        @default(now())
+
+  user       User            @relation(fields: [userId], references: [id])
+}
+
+model SavingRecord {
+  id           String   @id @default(uuid())
+  userId       String
+  billId       String
+  myAmount     Decimal
+  savingAmount Decimal
+  percent      Float
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id])
+}
+
+model ForecastItem {
+  id        String            @id @default(uuid())
+  userId    String
+  name      String
+  amount    Decimal
+  type      TransactionType
+  frequency ForecastFrequency
+  startDate DateTime
+  endDate   DateTime?
+  createdAt DateTime          @default(now())
+
+  user      User              @relation(fields: [userId], references: [id])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+enum BillStatus        { OPEN CLOSED }
+enum TransactionType   { INCOME EXPENSE }
+enum ForecastFrequency { MONTHLY YEARLY ONCE }
+```
+
+---
+
+## Auth Flow
+
+```
+1. LIFF init → liff.getAccessToken() → LINE Access Token
+2. POST /auth/login { lineAccessToken }
+3. Backend verify token กับ LINE API → ได้ profile (userId, displayName, pictureUrl)
+4. upsert User ใน DB (lineUserId เป็น unique key)
+5. ออก JWT Access Token (15m) + Refresh Token (30d)
+6. Access Token → response body → เก็บใน Zustand (memory only)
+7. Refresh Token → httpOnly cookie
+8. Axios interceptor ทำ silent refresh อัตโนมัติเมื่อได้รับ 401
+```
+
+---
+
+## API Endpoints
+
+```
+# Auth
+POST   /auth/login
+POST   /auth/refresh
+POST   /auth/logout
+
+# Users
+GET    /users/me
+PATCH  /users/me
+
+# Bills
+GET    /bills
+POST   /bills
+GET    /bills/:id
+PATCH  /bills/:id
+DELETE /bills/:id
+POST   /bills/:id/members
+DELETE /bills/:id/members/:userId
+
+# Bill Items
+GET    /bills/:id/items
+POST   /bills/:id/items
+PATCH  /bills/:id/items/:itemId
+DELETE /bills/:id/items/:itemId
+
+# Transactions
+GET    /transactions            # query: month, year, type, category
+POST   /transactions
+PATCH  /transactions/:id
+DELETE /transactions/:id
+
+# Saving
+GET    /saving
+GET    /saving/summary
+
+# Forecast
+GET    /forecast
+POST   /forecast
+PATCH  /forecast/:id
+DELETE /forecast/:id
+GET    /forecast/projection     # คาดการณ์ยอดเงินคงเหลือ 12 เดือน
+
+# Report
+GET    /report/monthly
+GET    /report/category
+GET    /report/compare
+```
+
+---
+
+## Features
+
+### 1. Bill Splitting
+- สร้างบิล ตั้งชื่อได้ เพิ่มสมาชิกในบิล
+- แต่ละรายการระบุผู้จ่าย 1 คน + ผู้หารอย่างน้อย 1 คน
+- `shareAmount = amount / จำนวนผู้หาร`
+- แชร์บิลผ่าน `liff.shareTargetPicker()` ส่ง Flex Message ใน LINE
+- เมื่อมี BillItem assign มาหา user → auto-create Transaction (EXPENSE)
+
+### 2. มีกินต้องมีเก็บ
+- ตั้ง `savingPercent` ต่อ user (default 20%)
+- `savingAmount = myAmount × savingPercent / 100`
+- แสดง list รายการ + ยอดรวมที่ควรเก็บแต่ละเดือน
+
+### 3. รายรับรายจ่าย
+- บันทึก INCOME / EXPENSE ด้วยมือ หรือดึงจากบิลอัตโนมัติ
+- Category: อาหาร, เดินทาง, บันเทิง, ที่พัก, สุขภาพ, อื่นๆ
+
+### 4. Financial Forecast (12 เดือน)
+- บันทึก ForecastItem รายจ่ายประจำที่รู้ล่วงหน้า (ค่าเช่า, ผ่อน, subscription)
+- `GET /forecast/projection` คำนวณยอดคงเหลือรายเดือน 12 เดือนข้างหน้า
+  - avg รายจ่าย 3 เดือนย้อนหลัง + ForecastItems − รายรับที่รู้แน่นอน
+- Timeline กราฟยอดเงินคงเหลือ 12 เดือน
+- เตือนเดือนที่คาดว่าเงินจะติดลบ
+
+### 5. Report & Analytics
+- ยอดรวมรายรับ/รายจ่ายแต่ละเดือน
+- แยกตาม Category + % สัดส่วน
+- เปรียบเทียบกับเดือนก่อน
+- Line chart + Pie chart
+
+---
+
+## Development Commands
+
+```bash
+# ── API ──────────────────────────────────────
+cd money-assistant-api-nestjs
+
+bun install
+bun run dev
+
+# Prisma
+bunx prisma migrate dev
+bunx prisma generate
+bunx prisma studio
+
+# Test
+bun run test                  # run all (vitest)
+bun run test:watch
+bun run test:coverage
+
+bun run build
+
+# ── Web ──────────────────────────────────────
+cd money-assistant-fe-web-react
+
+bun install
+bun run dev                   # Vite dev server
+
+bun run build
+bun run preview
+```
+
+---
+
+## Vitest Config (`vitest.config.ts`)
+
+```ts
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    globals: true,
+    environment: 'node',
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+    },
+    include: ['test/**/*.spec.ts', 'src/**/*.spec.ts'],
+  },
+})
+```
+
+---
+
+## Environment Variables
+
+### Web (`.env`)
+```
+VITE_LIFF_ID=xxxx-xxxxxxx
+VITE_API_URL=https://api.billbuddy.yourdomain.com
+```
+
+### API (`.env`)
+```
+DATABASE_URL=postgresql://user:password@localhost:5432/billbuddy
+JWT_SECRET=your-jwt-secret
+JWT_REFRESH_SECRET=your-refresh-secret
+LINE_CHANNEL_ACCESS_TOKEN=xxxx
+ACCESS_TOKEN_EXPIRES=15m
+REFRESH_TOKEN_EXPIRES=30d
+PORT=3000
+```
+
+---
+
+## Code Style & Conventions
+
+- TypeScript strict mode ทุก project
+- API response format: `{ data, message, statusCode }`
+- Error handling ผ่าน NestJS `GlobalExceptionFilter`
+- ทุก endpoint ต้องผ่าน `JwtAuthGuard` ยกเว้น `/auth/*`
+- Frontend เรียก API ผ่าน `src/lib/api.ts` เท่านั้น (มี silent refresh interceptor)
+- Branch: `feat/`, `fix/`, `chore/`
+- Commit: conventional commits (`feat:`, `fix:`, `chore:`)
+
+---
+
+## LIFF Notes
+
+- ทำงานได้ใน LINE Browser เท่านั้น — ถ้าเปิดนอก LINE แสดงหน้า "กรุณาเปิดใน LINE"
+- HTTPS บังคับ (Traefik จัดการ)
+- `liff.init({ liffId })` ต้องเรียกก่อนทุกอย่างใน `main.tsx`
+- `liff.getAccessToken()` → ส่งไป verify ที่ backend (`POST /auth/login`)
+- `liff.shareTargetPicker()` → แชร์บิลใน LINE chat
