@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  lineUserId    String   @unique
+  displayName   String
+  pictureUrl    String?
+  savingPercent Float    @default(20)
+  createdAt     DateTime @default(now())
+
+  bills         BillMember[]
+  createdBills  Bill[]
+  paidItems     BillItem[]         @relation("Payer")
+  splitItems    BillItemSplitter[]
+  transactions  Transaction[]
+  savingRecords SavingRecord[]
+  forecasts     ForecastItem[]
+  refreshTokens RefreshToken[]
+}
+
+model Bill {
+  id        String     @id @default(uuid())
+  name      String
+  status    BillStatus @default(OPEN)
+  createdBy String
+  createdAt DateTime   @default(now())
+
+  creator User         @relation(fields: [createdBy], references: [id])
+  members BillMember[]
+  items   BillItem[]
+}
+
+model BillMember {
+  billId String
+  userId String
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([billId, userId])
+}
+
+model BillItem {
+  id        String   @id @default(uuid())
+  billId    String
+  name      String
+  amount    Decimal
+  payerId   String
+  createdAt DateTime @default(now())
+
+  bill      Bill               @relation(fields: [billId], references: [id], onDelete: Cascade)
+  payer     User               @relation("Payer", fields: [payerId], references: [id])
+  splitters BillItemSplitter[]
+}
+
+model BillItemSplitter {
+  billItemId  String
+  userId      String
+  shareAmount Decimal
+
+  billItem BillItem @relation(fields: [billItemId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([billItemId, userId])
+}
+
+model Transaction {
+  id         String          @id @default(uuid())
+  userId     String
+  type       TransactionType
+  amount     Decimal
+  category   String
+  note       String?
+  date       DateTime
+  billItemId String?
+  createdAt  DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SavingRecord {
+  id           String   @id @default(uuid())
+  userId       String
+  billId       String
+  myAmount     Decimal
+  savingAmount Decimal
+  percent      Float
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ForecastItem {
+  id        String            @id @default(uuid())
+  userId    String
+  name      String
+  amount    Decimal
+  type      TransactionType
+  frequency ForecastFrequency
+  startDate DateTime
+  endDate   DateTime?
+  createdAt DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum BillStatus {
+  OPEN
+  CLOSED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum ForecastFrequency {
+  MONTHLY
+  YEARLY
+  ONCE
+}
