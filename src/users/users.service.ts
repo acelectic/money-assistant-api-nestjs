@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
-
-export interface UpdateUserDto {
-  displayName?: string
-  savingPercent?: number
-}
+import { UpdateUserDto } from './dto/update-user.dto'
 
 @Injectable()
 export class UsersService {

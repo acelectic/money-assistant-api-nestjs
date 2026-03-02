@@ -1,35 +1,15 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { TransactionType } from '@prisma/client'
-
-export interface CreateTransactionDto {
-  type: TransactionType
-  amount: number
-  category: string
-  note?: string
-  date: string
-}
-
-export interface UpdateTransactionDto {
-  type?: TransactionType
-  amount?: number
-  category?: string
-  note?: string
-  date?: string
-}
-
-export interface TransactionQuery {
-  month?: number
-  year?: number
-  type?: TransactionType
-  category?: string
-}
+import { CreateTransactionDto } from './dto/create-transaction.dto'
+import { UpdateTransactionDto } from './dto/update-transaction.dto'
+import { TransactionQueryDto } from './dto/transaction-query.dto'
 
 @Injectable()
 export class FinanceService {
   constructor(private prisma: PrismaService) {}
 
-  findAll(userId: string, query: TransactionQuery) {
+  findAll(userId: string, query: TransactionQueryDto) {
     const where: Record<string, unknown> = { userId }
 
     if (query.type) where.type = query.type
@@ -44,10 +24,7 @@ export class FinanceService {
       }
     }
 
-    return this.prisma.transaction.findMany({
-      where,
-      orderBy: { date: 'desc' },
-    })
+    return this.prisma.transaction.findMany({ where, orderBy: { date: 'desc' } })
   }
 
   create(userId: string, dto: CreateTransactionDto) {

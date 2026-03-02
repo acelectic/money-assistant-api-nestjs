@@ -1,34 +1,15 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { TransactionType, ForecastFrequency } from '@prisma/client'
-
-export interface CreateForecastItemDto {
-  name: string
-  amount: number
-  type: TransactionType
-  frequency: ForecastFrequency
-  startDate: string
-  endDate?: string
-}
-
-export interface UpdateForecastItemDto {
-  name?: string
-  amount?: number
-  type?: TransactionType
-  frequency?: ForecastFrequency
-  startDate?: string
-  endDate?: string | null
-}
+import { CreateForecastItemDto } from './dto/create-forecast-item.dto'
+import { UpdateForecastItemDto } from './dto/update-forecast-item.dto'
 
 @Injectable()
 export class ForecastService {
   constructor(private prisma: PrismaService) {}
 
   findAll(userId: string) {
-    return this.prisma.forecastItem.findMany({
-      where: { userId },
-      orderBy: { startDate: 'asc' },
-    })
+    return this.prisma.forecastItem.findMany({ where: { userId }, orderBy: { startDate: 'asc' } })
   }
 
   create(userId: string, dto: CreateForecastItemDto) {
@@ -71,32 +52,20 @@ export class ForecastService {
     const now = new Date()
     const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1)
 
-    // Average monthly expense from last 3 months
-    const pastExpenses = await this.prisma.transaction.findMany({
-      where: { userId, type: TransactionType.EXPENSE, date: { gte: threeMonthsAgo } },
-    })
-    const avgMonthlyExpense =
-      pastExpenses.reduce((sum, t) => sum + Number(t.amount), 0) / 3
+    const [pastExpenses, pastIncome, forecastItems] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { userId, type: TransactionType.EXPENSE, date: { gte: threeMonthsAgo } },
+      }),
+      this.prisma.transaction.findMany({
+        where: { userId, type: TransactionType.INCOME, date: { gte: threeMonthsAgo } },
+      }),
+      this.prisma.forecastItem.findMany({ where: { userId } }),
+    ])
 
-    // Average monthly income from last 3 months
-    const pastIncome = await this.prisma.transaction.findMany({
-      where: { userId, type: TransactionType.INCOME, date: { gte: threeMonthsAgo } },
-    })
-    const avgMonthlyIncome =
-      pastIncome.reduce((sum, t) => sum + Number(t.amount), 0) / 3
+    const avgMonthlyExpense = pastExpenses.reduce((s, t) => s + Number(t.amount), 0) / 3
+    const avgMonthlyIncome = pastIncome.reduce((s, t) => s + Number(t.amount), 0) / 3
 
-    const forecastItems = await this.prisma.forecastItem.findMany({ where: { userId } })
-
-    const months: Array<{
-      year: number
-      month: number
-      projectedIncome: number
-      projectedExpense: number
-      netBalance: number
-      isNegative: boolean
-    }> = []
-
-    for (let i = 0; i < 12; i++) {
+    return Array.from({ length: 12 }, (_, i) => {
       const date = new Date(now.getFullYear(), now.getMonth() + i, 1)
       const year = date.getFullYear()
       const month = date.getMonth() + 1
@@ -105,24 +74,20 @@ export class ForecastService {
       let extraIncome = 0
 
       for (const item of forecastItems) {
-        const start = item.startDate
         const end = item.endDate
         if (end && date > end) continue
-        if (date < new Date(start.getFullYear(), start.getMonth(), 1)) continue
+        if (date < new Date(item.startDate.getFullYear(), item.startDate.getMonth(), 1)) continue
 
-        const monthlyAmount = this.toMonthlyAmount(Number(item.amount), item.frequency)
-        if (item.type === TransactionType.EXPENSE) extraExpense += monthlyAmount
-        else extraIncome += monthlyAmount
+        const monthly = this.toMonthlyAmount(Number(item.amount), item.frequency)
+        if (item.type === TransactionType.EXPENSE) extraExpense += monthly
+        else extraIncome += monthly
       }
 
       const projectedIncome = avgMonthlyIncome + extraIncome
       const projectedExpense = avgMonthlyExpense + extraExpense
       const netBalance = projectedIncome - projectedExpense
-
-      months.push({ year, month, projectedIncome, projectedExpense, netBalance, isNegative: netBalance < 0 })
-    }
-
-    return months
+      return { year, month, projectedIncome, projectedExpense, netBalance, isNegative: netBalance < 0 }
+    })
   }
 
   private toMonthlyAmount(amount: number, frequency: ForecastFrequency): number {

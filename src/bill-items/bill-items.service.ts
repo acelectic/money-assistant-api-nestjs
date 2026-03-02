@@ -1,20 +1,8 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { TransactionType } from '@prisma/client'
-
-export interface CreateBillItemDto {
-  name: string
-  amount: number
-  payerId: string
-  splitterIds: string[]
-}
-
-export interface UpdateBillItemDto {
-  name?: string
-  amount?: number
-  payerId?: string
-  splitterIds?: string[]
-}
+import { CreateBillItemDto } from './dto/create-bill-item.dto'
+import { UpdateBillItemDto } from './dto/update-bill-item.dto'
 
 @Injectable()
 export class BillItemsService {
@@ -30,7 +18,6 @@ export class BillItemsService {
 
   async create(billId: string, userId: string, dto: CreateBillItemDto) {
     await this.assertMember(billId, userId)
-
     const shareAmount = dto.amount / dto.splitterIds.length
 
     const item = await this.prisma.billItem.create({
@@ -40,16 +27,12 @@ export class BillItemsService {
         amount: dto.amount,
         payerId: dto.payerId,
         splitters: {
-          create: dto.splitterIds.map((uid) => ({
-            userId: uid,
-            shareAmount,
-          })),
+          create: dto.splitterIds.map((uid) => ({ userId: uid, shareAmount })),
         },
       },
       include: { payer: true, splitters: { include: { user: true } } },
     })
 
-    // Auto-create EXPENSE transactions for each splitter
     await this.prisma.transaction.createMany({
       data: dto.splitterIds.map((uid) => ({
         userId: uid,
@@ -66,18 +49,15 @@ export class BillItemsService {
 
   async update(billId: string, itemId: string, userId: string, dto: UpdateBillItemDto) {
     await this.assertMember(billId, userId)
-
     const item = await this.prisma.billItem.findUnique({ where: { id: itemId } })
     if (!item) throw new NotFoundException('Bill item not found')
 
-    const amount = dto.amount ?? Number(item.amount)
-    const splitterIds = dto.splitterIds
-
-    if (splitterIds) {
+    if (dto.splitterIds) {
+      const amount = dto.amount ?? Number(item.amount)
+      const shareAmount = amount / dto.splitterIds.length
       await this.prisma.billItemSplitter.deleteMany({ where: { billItemId: itemId } })
-      const shareAmount = amount / splitterIds.length
       await this.prisma.billItemSplitter.createMany({
-        data: splitterIds.map((uid) => ({ billItemId: itemId, userId: uid, shareAmount })),
+        data: dto.splitterIds.map((uid) => ({ billItemId: itemId, userId: uid, shareAmount })),
       })
     }
 
@@ -85,7 +65,7 @@ export class BillItemsService {
       where: { id: itemId },
       data: {
         ...(dto.name && { name: dto.name }),
-        ...(dto.amount && { amount: dto.amount }),
+        ...(dto.amount !== undefined && { amount: dto.amount }),
         ...(dto.payerId && { payerId: dto.payerId }),
       },
       include: { payer: true, splitters: { include: { user: true } } },

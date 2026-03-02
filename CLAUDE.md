@@ -29,7 +29,8 @@ BillBuddy เป็น LIFF App (LINE Front-end Framework) สำหรับห
 - **Framework**: NestJS + TypeScript
 - **ORM**: Prisma
 - **Auth**: JWT (Access Token 15m + Refresh Token 30d via httpOnly cookie)
-- **Validation**: Zod + class-validator
+- **Validation**: class-validator + class-transformer
+- **API Docs**: Swagger (`@nestjs/swagger`) — used to generate OpenAPI spec for React Query + openapi-ts on the frontend
 - **Testing**: Vitest
 
 ### Database
@@ -414,6 +415,33 @@ PORT=3000
 - Frontend เรียก API ผ่าน `src/lib/api.ts` เท่านั้น (มี silent refresh interceptor)
 - Branch: `feat/`, `fix/`, `chore/`
 - Commit: conventional commits (`feat:`, `fix:`, `chore:`)
+
+### DTO Pattern
+- **ทุก DTO ต้องเป็น class** และวางใน `src/<module>/dto/<name>.dto.ts`
+- ใช้ `class-validator` decorators เสมอ (ไม่ใช้ plain interface สำหรับ request body)
+- ใช้ `class-transformer` (`@Type()`) เมื่อมี nested object หรือ number จาก query string
+- ตกแต่งทุก field ด้วย `@ApiProperty()` / `@ApiPropertyOptional()` จาก `@nestjs/swagger`
+- ลงทะเบียน `ValidationPipe` แบบ global ใน `main.ts` พร้อม `whitelist: true, transform: true`
+- Setup Swagger ใน `main.ts` และ expose ที่ `/api/docs`
+
+### Swagger / OpenAPI
+- Frontend ใช้ React Query + openapi-ts เพื่อ generate typed client จาก OpenAPI spec
+- Swagger spec export ที่ `/api/docs-json`
+- ทุก controller ต้องมี `@ApiTags('module-name')`
+- ทุก endpoint ที่ต้องการ auth ต้องมี `@ApiBearerAuth()`
+- Response ใช้ `@ApiResponse()` หรือ `@ApiOkResponse()` เพื่อ document return type
+
+### DTO โครงสร้าง
+```
+src/
+  auth/dto/          login.dto.ts
+  users/dto/         update-user.dto.ts
+  bills/dto/         create-bill.dto.ts  update-bill.dto.ts  add-member.dto.ts
+  bill-items/dto/    create-bill-item.dto.ts  update-bill-item.dto.ts
+  finance/dto/       create-transaction.dto.ts  update-transaction.dto.ts  transaction-query.dto.ts
+  forecast/dto/      create-forecast-item.dto.ts  update-forecast-item.dto.ts
+  report/dto/        report-query.dto.ts
+```
 
 ---
 

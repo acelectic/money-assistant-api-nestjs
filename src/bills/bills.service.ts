@@ -1,15 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
-import { BillStatus } from '@prisma/client'
-
-export interface CreateBillDto {
-  name: string
-}
-
-export interface UpdateBillDto {
-  name?: string
-  status?: BillStatus
-}
+import { CreateBillDto } from './dto/create-bill.dto'
+import { UpdateBillDto } from './dto/update-bill.dto'
 
 @Injectable()
 export class BillsService {
