@@ -1,9 +1,12 @@
 import { Controller, Get, UseGuards } from '@nestjs/common'
 import type { User } from '@prisma/client'
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger'
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard'
 import { CurrentUser } from '../common/decorators/current-user.decorator'
 import { SavingService } from './saving.service'
 
+@ApiTags('saving')
+@ApiBearerAuth()
 @Controller('saving')
 @UseGuards(JwtAuthGuard)
 export class SavingController {
